@@ -8,18 +8,23 @@ ataques del ESMAD (entre 2022 y 2026 se llamó UNDMO) sin que la
 marcha se disperse.
 
 Las rutas siguen las calles reales (OpenStreetMap), escaladas para que
-se puedan jugar; los personajes son ficticios.
+se puedan jugar. Los marchantes, los agentes y los líderes son
+ficticios; los únicos personajes reales son los de homenaje (ver
+"Personalizar").
 
-**Estado:** juego jugable con tres niveles, puntaje, HUD, cámara suave,
-lluvia con viento y relámpagos, colisiones y efectos de agua.
-Las figuras son procedurales y representan personajes ficticios.
+**Estado:** terminado. Tiene cinco marchas con estrellas por tiempo,
+personalización, historia, tres calidades gráficas y controles para
+celular.
 
 El nombre alude al Artículo 37 de la Constitución de Colombia, que
 protege el derecho de reunión y de manifestación pública pacífica.
 
 ### Cómo abrirlo
 
-Abre `index.html` con un servidor local (por ejemplo, Live Server en
+**En línea:** https://trimsucne.github.io/RenderCrafting-Toucan/ (se
+publica solo cada vez que cambia `tropel/` en `main`).
+
+**En el computador:** abre `index.html` con un servidor local (por ejemplo, Live Server en
 VS Code, o `python3 -m http.server` dentro de `tropel/`). El micrófono
 y algunos navegadores lo necesitan.
 
@@ -189,55 +194,62 @@ contributors, licencia ODbL.
 
 ### Temas de la materia
 
-| Tema | Ya está | Ideas para agregar |
-| --- | --- | --- |
-| Partículas | Gas y lluvia | Viento, chorro de agua de la tanqueta |
-| Transformaciones | Cuerpos por partes | Más movimientos, pancartas |
-| Física | Tiro parabólico, choques entre círculos | Rebotes, empujones en la marcha |
-| Representación | Malla de la calle generada por código | Modelos 3D |
-| Animación y splines | Caminata, saltos, rutas Catmull-Rom | Cámara suave |
-| Renderizado | Perspectiva, transparencias, descarte de lo que no se ve | Sombras |
-| Shaders | Niebla que cambia con la lluvia y el gas, cielo con degradado | Visión borrosa en el gas |
-| Iluminación | Hemisférica, difusa, especular con la calle mojada, luces de las tanquetas, sombras difusas | Sombras proyectadas |
-| Texturas | Baldosas, asfalto con líneas, ventanas (procedurales) | Fachadas reales (OSM) |
+| Tema | Dónde se ve en el juego |
+| --- | --- |
+| Partículas | Gas, lluvia con viento, chorro de agua de la tanqueta y estallidos (`effects.js`, `weather.js`, `vehicles.js`) |
+| Transformaciones | Personas armadas por partes, plástico que ondea (`crowd.js`, `tarp.js`) |
+| Física | Tiro parabólico, choques entre círculos, saltos y empuje del chorro (`physics.js`) |
+| Representación | Malla de la calle generada por código y edificios desde OpenStreetMap con `buildGeometry()` (`world.js`) |
+| Animación y splines | Rutas Catmull-Rom medidas por distancia, caminata, saltos y cámara suave (`spline.js`, `input.js`) |
+| Renderizado | Sombras con shadow map, framebuffers, posprocesado (FXAA, viñeta) y descarte de lo que no se ve (`render.js`) |
+| Shaders | Niebla que cambia con la lluvia y el gas, cielo con degradado y visión borrosa en el gas (`shaders.js`, `render.js`) |
+| Iluminación | Hemisférica, difusa, especular en la calle mojada, luces de las tanquetas y relámpagos (`shaders.js`, `weather.js`) |
+| Texturas | Fotos CC0 mezcladas por capas con ventanas, suciedad y humedad procedurales (`shaders.js`, `img/tex/`) |
 
-### Reparto propuesto (por confirmar)
+### Presentación
 
-* Dev 1: `tropel.js`, `manager.js`, `ui.js`
-* Dev 2: `player.js`, `crowd.js`, `vehicles.js`
-* Dev 3: `effects.js`, `weather.js`, `physics.js`
-* Dev 4: `world.js`, `spline.js`, `shaders.js`
-
-### Borrador de la presentación
-
-**Problema o alcance.** Simular en 3D, en el navegador, una marcha que
-cruza una versión simplificada de Bogotá y llega a la Plaza de Bolívar.
-Son tres rutas, con lluvia, gas, ESMAD y tanqueta.
+**Problema o alcance.** Simular en 3D, en el navegador, cinco marchas
+universitarias que recorren calles reales de Bogotá, Medellín y Cali
+hasta su plaza. Hay lluvia, gas, ESMAD, encapuchados y tanquetas. Se
+juega con teclado y mouse, en celular, y con la voz (megáfono).
 
 **Dificultad o complejidad**
 
+* Convertir datos reales de OpenStreetMap en calles y edificios que se
+  puedan jugar.
 * Guiar a 20 personas por calles con curvas sin que se atasquen.
 * Hacer que calles, edificios y personajes sigan la misma curva.
-* Combinar luz, niebla, texturas y transparencias en un solo shader.
-* Dibujar muchas personas y gotas sin que el juego se ponga lento.
+* Combinar luz, sombras, niebla, texturas y transparencias en shaders
+  propios.
+* Mantener el juego fluido con mucha gente, lluvia y efectos, también
+  en celulares.
 
 **Solución**
 
+* Un script en Python (`tools/fetch_osm.py`) traza cada ruta por las
+  calles reales y guarda su forma y la altura de los edificios.
 * Cada ruta es una spline medida por distancia. Con ella se generan la
   malla de la calle y la ubicación de todo lo demás.
 * Cada marchante avanza por la ruta y busca el lado libre. Los choques
   se calculan con círculos.
-* El gas cae en tiro parabólico y se convierte en partículas.
-* La lluvia se dibuja como una sola figura. No se dibuja a las personas
-  ni los objetos que tapa la niebla o que quedan detrás de la cámara.
+* El gas, las piedras y las papabombas caen en tiro parabólico. El gas
+  se convierte en partículas.
+* Las sombras salen de un shadow map, y el posprocesado agrega
+  suavizado, viñeta y visión borrosa en el gas.
+* Rendimiento: modelos armados una sola vez con `buildGeometry()`,
+  lluvia en una sola figura, descarte de lo que no se ve y calidad que
+  baja sola si el juego va a menos de 24 cuadros por segundo.
 
 **Resultado final (lo wow)**
 
+* Las calles y edificios son los de verdad, en tres ciudades.
 * El clima cambia la estrategia: la lluvia cansa, pero disipa el gas.
-  También cambian la luz y la niebla.
-* Las tres marchas se van encontrando en la Plaza de Bolívar.
-
-Actualicen esta parte con lo que agregue cada quien.
+  También cambian la luz, la niebla y la calle mojada brilla.
+* Gritar al micrófono carga el megáfono y suena "¡Se vive, se siente,
+  Colombia está presente!".
+* Antes de cada marcha se cuenta un hecho real de la protesta
+  estudiantil, y hay personajes homenaje para desbloquear.
+* Se juega en el navegador y en el celular, sin instalar nada.
 
 ### Probar la dificultad
 
