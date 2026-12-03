@@ -7,7 +7,8 @@ class Tanqueta {
   // ruta donde patrulla y 'range' cuánto se aleja de ese punto.
   constructor(config) {
     this.config = config;
-    this.center = config.at * game.world.route.length;
+    const route = game.world.route;
+    this.center = route.straighten(config.at) * route.length;
 
     // Posición actual en la ruta y lado que ocupa (1 derecha,
     // -1 izquierda).
@@ -69,6 +70,8 @@ class Tanqueta {
     if (!game.canSee(this.pos, 100)) {
       return;
     }
+
+    Shaders.shadow(this.pos.x, this.pos.z, Tanqueta.RADIUS * 1.1, 1.3);
 
     push();
     translate(this.pos.x, 0, this.pos.z);

@@ -1,0 +1,3 @@
+# Respuestas de OSM descargadas (se regeneran con fetch_osm.py --refresh)
+cache/
+__pycache__/

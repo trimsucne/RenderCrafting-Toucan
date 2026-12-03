@@ -1,15 +1,24 @@
 // Efectos: proyectiles y sistemas de partículas.
 //
-// Game guarda los proyectiles en game.projectiles y las nubes en
-// game.clouds, y elimina los que respondan true en done().
+// Game guarda los proyectiles en game.projectiles, las nubes de gas en
+// game.clouds y los estallidos en game.blasts, y elimina los que
+// respondan true en done().
 
 // Proyectil en tiro parabólico. Al tocar el suelo llama onLand(pos).
+// style: cómo se ve y cómo avisa dónde cae (ver Projectile.STYLES).
 class Projectile {
-  constructor(from, to, time, onLand) {
+  static STYLES = {
+    gas: { size: 4, color: [70, 70, 75], warn: 80, warnColor: [220, 70, 50] },
+    papabomba: { size: 3.5, color: [40, 45, 40], warn: 60, warnColor: [255, 150, 40] },
+    stone: { size: 3, color: [120, 115, 105], warn: 0 }
+  };
+
+  constructor(from, to, time, onLand, style = "gas") {
     this.pos = from.copy();
     this.target = to.copy();
     this.vel = Physics.launchVelocity(from, to, time);
     this.onLand = onLand;
+    this.style = Projectile.STYLES[style];
     this.landed = false;
     this.bounces = 0;
   }
@@ -52,24 +61,47 @@ class Projectile {
     if (!game.canSee(this.pos, 20)) {
       return;
     }
+    const { size, color, warn, warnColor } = this.style;
+
     push();
     translate(this.pos.x, this.pos.y, this.pos.z);
-    Shaders.material([70, 70, 75]);
-    sphere(4, 8, 6);
+    Shaders.material(color);
+    sphere(size, 8, 6);
     pop();
 
     // Aviso de dónde va a caer.
-    push();
-    translate(this.target.x, -1.5, this.target.z);
-    Shaders.material([220, 70, 50], { unlit: true });
-    cylinder(GasCloud.RADIUS, 1, 20, 1);
-    pop();
+    if (warn > 0) {
+      push();
+      translate(this.target.x, -1.5, this.target.z);
+      Shaders.material(warnColor, { unlit: true, alpha: 200 });
+      cylinder(warn, 1, 20, 1);
+      pop();
+    }
   }
 
   done() {
     return this.landed;
   }
+}
 
+// Busca dónde lanzar: cerca de 'place' (en la ruta), pero nunca cerca
+// de un líder (zona segura para dialogar). Devuelve un vector en el
+// piso, ya dentro de la calle.
+function safeTarget(s, lateral) {
+  const place = game.world.route.at(s, lateral);
+  const to = createVector(place.x, 0, place.z);
+
+  for (const leader of game.crowd.leaders()) {
+    const d = Physics.groundDist(to, leader.pos);
+    if (d < Clash.SAFE_RADIUS) {
+      const away = d > 0 ? Clash.SAFE_RADIUS / d : 1;
+      to.x = leader.pos.x + (to.x - leader.pos.x) * away;
+      to.z = leader.pos.z + (to.z - leader.pos.z) * away;
+    }
+  }
+
+  game.world.resolve(to, 0);
+  return to;
 }
 
 // Una partícula de humo: sube, crece y se desvanece.
@@ -150,6 +182,63 @@ class GasCloud {
 
   done() {
     return !this.active() && this.particles.length === 0;
+  }
+}
+
+// Estallido de una papabomba (aturdidora): un destello que crece y
+// chispas. El daño se aplica una sola vez, al estallar (manager.js).
+class Blast {
+  static RADIUS = 70;
+  static DURATION = 0.45;
+
+  constructor(pos) {
+    this.pos = pos;
+    this.time = 0;
+    this.sparks = [];
+    for (let i = 0; i < 14; i++) {
+      const angle = random(TWO_PI);
+      const speed = random(80, 220);
+      this.sparks.push({
+        pos: createVector(pos.x, -4, pos.z),
+        vel: createVector(cos(angle) * speed, random(-260, -90), sin(angle) * speed)
+      });
+    }
+    applyBlast(pos);
+    Sound.bang(pos);
+  }
+
+  update(dt) {
+    this.time += dt;
+    for (const spark of this.sparks) {
+      Physics.integrate(spark, dt);
+    }
+  }
+
+  draw() {
+    if (!game.canSee(this.pos, 100)) {
+      return;
+    }
+    const t = this.time / Blast.DURATION;
+
+    push();
+    translate(this.pos.x, -10, this.pos.z);
+    Shaders.material([255, 245, 210], { unlit: true, alpha: 230 * (1 - t) });
+    sphere(10 + 60 * t, 12, 8);
+    pop();
+
+    Shaders.material([255, 200, 90], { unlit: true });
+    for (const spark of this.sparks) {
+      if (spark.pos.y < 0) {
+        push();
+        translate(spark.pos.x, spark.pos.y, spark.pos.z);
+        box(2.5);
+        pop();
+      }
+    }
+  }
+
+  done() {
+    return this.time >= Blast.DURATION;
   }
 }
 

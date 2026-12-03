@@ -10,10 +10,38 @@ class Route {
   static SAMPLES = 24;
 
   // points: puntos de control {x, z}.
+  // Tamaño de las celdas de la cuadrícula que acelera nearest().
+  static CELL = 400;
+
   constructor(points) {
     this.samples = [];
     this.sample(points);
     this.length = this.samples[this.samples.length - 1].s;
+    this.buildGrid();
+  }
+
+  // Guarda cada tramo en las celdas que toca, para que nearest() solo
+  // revise los tramos cercanos y no toda la ruta.
+  buildGrid() {
+    this.grid = new Map();
+    const cell = Route.CELL;
+    for (let i = 1; i < this.samples.length; i++) {
+      const a = this.samples[i - 1];
+      const b = this.samples[i];
+      const x0 = floor(min(a.x, b.x) / cell);
+      const x1 = floor(max(a.x, b.x) / cell);
+      const z0 = floor(min(a.z, b.z) / cell);
+      const z1 = floor(max(a.z, b.z) / cell);
+      for (let x = x0; x <= x1; x++) {
+        for (let z = z0; z <= z1; z++) {
+          const key = x + "," + z;
+          if (!this.grid.has(key)) {
+            this.grid.set(key, []);
+          }
+          this.grid.get(key).push(i);
+        }
+      }
+    }
   }
 
   // Convierte la curva en puntos seguidos y guarda la distancia
@@ -33,8 +61,8 @@ class Route {
       // El inicio de cada tramo ya es el final del anterior.
       for (let k = i === 0 ? 0 : 1; k <= Route.SAMPLES; k++) {
         const u = k / Route.SAMPLES;
-        const x = curvePoint(a.x, b.x, c.x, d.x, u);
-        const z = curvePoint(a.z, b.z, c.z, d.z, u);
+        const x = Route.catmullRom(a.x, b.x, c.x, d.x, u);
+        const z = Route.catmullRom(a.z, b.z, c.z, d.z, u);
         const previous = this.samples[this.samples.length - 1];
 
         if (previous !== undefined) {
@@ -45,14 +73,32 @@ class Route {
     }
   }
 
+  // Catmull-Rom entre p1 y p2 (u de 0 a 1). Se calcula aquí y no con
+  // curvePoint() de p5, que cambió de comportamiento entre versiones.
+  static catmullRom(p0, p1, p2, p3, u) {
+    const u2 = u * u;
+    const u3 = u2 * u;
+    return 0.5 * (2 * p1 + (p2 - p0) * u +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 +
+      (3 * p1 - p0 - 3 * p2 + p3) * u3);
+  }
+
   // Posición {x, z} y dirección (angle) en un punto de la calle.
   at(s, lateral = 0) {
     s = constrain(s, 0, this.length);
 
-    let i = 1;
-    while (i < this.samples.length - 1 && this.samples[i].s < s) {
-      i++;
+    // Búsqueda binaria del primer punto con distancia >= s.
+    let lo = 1;
+    let hi = this.samples.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (this.samples[mid].s < s) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
     }
+    const i = lo;
 
     const a = this.samples[i - 1];
     const b = this.samples[i];
@@ -67,17 +113,63 @@ class Route {
     };
   }
 
+  // Cuánto gira la calle (radianes) alrededor de s.
+  turnAt(s, window = 260) {
+    const a = this.at(s - window).angle;
+    const b = this.at(s + window).angle;
+    return Math.abs(((b - a) % TWO_PI + 3 * PI) % TWO_PI - PI);
+  }
+
+  // La fracción de la ruta más cercana a 'fraction' donde la calle es
+  // casi recta (los enfrentamientos en una esquina cerrada atascan a la
+  // marcha).
+  straighten(fraction, maxTurn = 0.35) {
+    for (let k = 0; k <= 12; k++) {
+      for (const sign of [1, -1]) {
+        const f = constrain(fraction + sign * k * 0.01, 0.05, 0.95);
+        if (this.turnAt(f * this.length) < maxTurn) {
+          return f;
+        }
+      }
+    }
+    return fraction;
+  }
+
   // Punto del centro de la calle más cercano a pos:
   // {x, z, s, lateral, dist}.
   nearest(pos) {
+    // Tramos de las celdas vecinas; si no hay ninguno, toda la ruta.
+    const cell = Route.CELL;
+    const cx = floor(pos.x / cell);
+    const cz = floor(pos.z / cell);
+    const candidates = new Set();
+    for (let x = cx - 1; x <= cx + 1; x++) {
+      for (let z = cz - 1; z <= cz + 1; z++) {
+        for (const i of this.grid.get(x + "," + z) || []) {
+          candidates.add(i);
+        }
+      }
+    }
+    const best = this.closest(pos, candidates.size > 0 ? candidates :
+      this.samples.keys());
+    return best.dist === Infinity ? this.closest(pos, this.samples.keys()) : best;
+  }
+
+  closest(pos, indices) {
     let best = { dist: Infinity };
 
-    for (let i = 1; i < this.samples.length; i++) {
+    for (const i of indices) {
+      if (i < 1) {
+        continue;
+      }
       const a = this.samples[i - 1];
       const b = this.samples[i];
       const dx = b.x - a.x;
       const dz = b.z - a.z;
       const length = b.s - a.s;
+      if (length === 0) {
+        continue;
+      }
 
       // Proyección de pos sobre el segmento, de 0 a 1.
       const u = constrain(
