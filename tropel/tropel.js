@@ -23,6 +23,8 @@ class Game {
     this.blasts = [];
     // Destello de una papabomba (0 a 1), para la pantalla.
     this.flash = 0;
+    // Segundos que le quedan a la resistencia al gas (por dialogar).
+    this.shield = 0;
     this.score = 0;
     this.elapsed = 0;
     this.scoreDistance = 0;
@@ -58,6 +60,7 @@ class Game {
     this.clouds = this.clouds.filter((c) => !c.done());
     this.blasts = this.blasts.filter((b) => !b.done());
     this.flash = max(0, this.flash - dt * 2.5);
+    this.shield = max(0, this.shield - dt);
 
     const gas = inGas(this.player.pos) ? 1 : 0;
     this.gasView = lerp(this.gasView, gas, min(1, dt * 3));

@@ -63,6 +63,8 @@ function showScreen(options) {
   screen.querySelector(".lead").textContent = options.text || "";
   screen.querySelector(".foot").textContent = options.foot || "";
   screen.classList.toggle("is-menu", options.menu === true);
+  // compact: título más pequeño (el diálogo necesita espacio).
+  screen.classList.toggle("is-compact", options.compact === true);
   screen.querySelector(".content").replaceChildren(
     ...(options.content ? [options.content] : []));
 
@@ -158,6 +160,17 @@ function updateHUD(level) {
 
   // Plástico y calor.
   const tarp = game.tarp;
+  // Ventajas que dejó un diálogo: resistencia al gas y tregua.
+  const buffs = [];
+  if (game.shield > 0) {
+    buffs.push(`Resistencia al gas · ${ceil(game.shield)} s`);
+  }
+  const truce = max(0, ...game.crowd.clashes.map((c) => c.truce));
+  if (truce > 0) {
+    buffs.push(`Tregua · ${ceil(truce)} s`);
+  }
+  field("buff").hidden = buffs.length === 0;
+  field("buff").textContent = buffs.join(" · ");
   field("tarp").textContent = tarp.on ? "Plástico puesto" : "Plástico guardado";
   field("tarp").dataset.on = tarp.on ? "yes" : "no";
   field("heat").hidden = !tarp.hot();

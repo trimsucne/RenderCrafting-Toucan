@@ -15,7 +15,7 @@ class Tutorial {
   // done(): la pista se cierra sola cuando se cumple.
   static HINTS = {
     move: {
-      touchText: "Mueve el joystick (lado izquierdo) para caminar y arrastra el lado derecho para mirar. La marcha te sigue.",
+      touchText: "Usa el joystick de abajo a la izquierda para caminar y arrastra el lado derecho para mirar. La marcha te sigue.",
       text: "Haz clic en el juego y mueve el mouse para mirar. " +
         "Camina con WASD o las flechas: la marcha te sigue.",
       keys: ["W", "A", "S", "D"],

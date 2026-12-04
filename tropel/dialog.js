@@ -2,56 +2,99 @@
 // líder de los encapuchados (bandera roja y negra). Un rombo amarillo
 // sobre la cabeza indica que se puede hablar con él (tecla E).
 //
-// Cada líder escucha una sola vez. La probabilidad de que salga bien
-// depende de lo que se diga, de la emoción y del tamaño de la marcha.
+// Cada líder escucha una sola vez. Cada frase tiene su recompensa (se
+// muestra antes de elegir) y su probabilidad, que depende de lo que se
+// diga, de la emoción y del tamaño de la marcha.
 
 const Dialog = {
   // Distancia para poder hablar.
   RADIUS: 80,
 
+  // Cuánto duran los efectos (segundos).
+  SHIELD_TIME: 45,       // Resistencia al gas.
+  SHORT_TRUCE: 12,
+
+  // Cada frase: lo que se dice (say), lo que se gana si sale bien
+  // (gain, se muestra antes de elegir), la probabilidad base y lo que
+  // se cuenta después (result). Los efectos están en resolve().
   OPTIONS: {
     esmad: {
       title: "Comandante del ESMAD",
-      intro: "El comandante levanta la mano. La línea espera.",
+      intro: "El comandante levanta la mano y la línea espera. Si no le " +
+        "convences, la línea se pone tensa y lanza más seguido.",
       choices: [
         {
-          text: "Somos una marcha pacífica. El Artículo 37 nos protege: " +
+          id: "peace",
+          say: "Somos una marcha pacífica. El Artículo 37 nos protege: " +
             "déjennos pasar.",
-          base: 0.5
+          gain: "Abren un carril y no lanzan nada por 25 s.",
+          base: 0.5,
+          headline: "Abren paso",
+          result: "El comandante habla por radio. La línea se corre hacia " +
+            "el andén y abre un carril."
         },
         {
-          text: "Pasamos por el carril libre, sin detenernos y sin tirar nada.",
+          id: "lane",
+          say: "Pasamos por el carril libre, sin detenernos y sin tirar nada.",
+          gain: "Abren un carril y la marcha resiste mejor los gases " +
+            "durante 45 s.",
+          extra: "Más fácil si ya calmaste a los encapuchados.",
           base: 0.4,
-          // Más creíble si los capuchos ya se calmaron.
-          calmBonus: 0.3
+          calmBonus: 0.3,
+          headline: "Trato hecho",
+          result: "«Sin detenerse.» La línea se abre un poco y, si lanzan, " +
+            "apuntan lejos de la marcha."
         },
-        { text: "¡Abran paso o los pasamos por encima!", base: 0.08 }
+        {
+          id: "threat",
+          say: "¡Abran paso o los pasamos por encima!",
+          gain: "Retroceden y la marcha se crece: +30 de emoción y " +
+            "paciencia para todos.",
+          base: 0.1,
+          headline: "Retroceden",
+          result: "Nadie lo esperaba: la línea da un paso atrás y la " +
+            "marcha estalla en aplausos."
+        }
       ],
-      success: "El comandante habla por radio. La línea se corre hacia el " +
-        "andén y abre un carril. Por un rato no lanzan nada.",
       failure: "«Circulen.» El comandante no cede y la línea se pone más " +
-        "tensa: van a lanzar más seguido."
+        "tensa.",
+      failureGain: "El ESMAD lanza más seguido."
     },
     capuchos: {
       title: "Líder de los encapuchados",
-      intro: "El líder baja la bandera y te mira.",
+      intro: "El líder baja la bandera y te mira. Si no te escucha, van a " +
+        "tirar piedras con más fuerza.",
       choices: [
         {
-          text: "Esta marcha es pacífica. Si tiran piedras, nos atacan a todos.",
-          base: 0.55
+          id: "peace",
+          say: "Esta marcha es pacífica. Si tiran piedras, nos atacan a " +
+            "todos.",
+          gain: "Dejan de tirar piedras y el ESMAD se calma: lanza menos.",
+          base: 0.55,
+          headline: "Se retiran",
+          result: "Se miran entre ellos y se retiran hacia el andén."
         },
         {
-          text: "Quítense la capucha y marchen con nosotros.",
+          id: "join",
+          say: "Quítense la capucha y marchen con nosotros.",
+          gain: "Tres se unen a la marcha y todos ganan +25 de emoción.",
           base: 0.35,
-          joins: true
+          headline: "Se unen a la marcha",
+          result: "Se quitan la capucha y se unen a la marcha entre " +
+            "aplausos. Los demás se retiran hacia el andén."
         },
-        { text: "¡Lárguense de aquí!", base: 0.12 }
+        {
+          id: "leave",
+          say: "¡Lárguense de aquí!",
+          gain: "Se van y el ESMAD baja la guardia: 12 s sin gases.",
+          base: 0.12,
+          headline: "Se van",
+          result: "Se van sin decir nada. Al otro lado, el ESMAD baja los " +
+            "escudos un momento."
+        }
       ],
-      success: "Se miran entre ellos y se retiran hacia el andén. " +
-        "No van a tirar más piedras.",
-      joined: "Se quitan la capucha y se unen a la marcha. Los demás se " +
-        "retiran hacia el andén.",
-      failure: "No les gusta. Van a tirar piedras con más fuerza."
+      failure: "No les gusta lo que dices.",
+      failureGain: "Tiran piedras más seguido."
     }
   },
 
@@ -82,39 +125,61 @@ const Dialog = {
     return constrain(chance, 0.05, 0.95);
   },
 
-  describe(chance) {
+  // Posibilidad en palabras y en puntos (1 a 3).
+  odds(chance) {
     if (chance >= 0.6) {
-      return "Probabilidad alta";
+      return { word: "alta", dots: 3 };
     }
-    return chance >= 0.35 ? "Probabilidad media" : "Probabilidad baja";
+    return chance >= 0.35 ? { word: "media", dots: 2 } : { word: "baja", dots: 1 };
   },
 
-  // Aplica lo que pasó. Devuelve el texto del resultado.
+  // Sube emoción y paciencia de todos.
+  cheer(amount) {
+    const player = game.player;
+    player.emotion = min(Player.MAX_EMOTION, player.emotion + amount);
+    for (const marcher of game.crowd.active()) {
+      marcher.patience = min(Marcher.MAX_PATIENCE, marcher.patience + amount);
+    }
+  },
+
+  // Aplica lo que pasó. Devuelve { ok, headline, text, gains }.
   resolve(leader, choice) {
     const clash = leader.clash;
     const options = Dialog.OPTIONS[leader.role];
     const ok = random() < Dialog.chance(leader, choice);
     leader.talked = true;
 
-    if (leader.role === "esmad") {
-      if (ok) {
-        clash.open = true;
-        clash.truce = Clash.TRUCE;
-        clash.anger = 0;
-      } else {
+    if (!ok) {
+      if (leader.role === "esmad") {
         clash.anger = 1;
         clash.nextLaunch = min(clash.nextLaunch, 0.8);
+      } else {
+        clash.capuchosAngry = true;
       }
-      return { ok: ok, text: ok ? options.success : options.failure };
+      return { ok: false, headline: "No funcionó", text: options.failure,
+        gains: [options.failureGain] };
     }
 
-    if (!ok) {
-      clash.capuchosAngry = true;
-      return { ok: false, text: options.failure };
+    const result = { ok: true, headline: choice.headline, text: choice.result,
+      gains: [choice.gain] };
+
+    if (leader.role === "esmad") {
+      clash.open = true;
+      clash.anger = 0;
+      if (choice.id === "peace") {
+        clash.truce = Clash.TRUCE;
+      } else if (choice.id === "lane") {
+        clash.truce = Dialog.SHORT_TRUCE;
+        game.shield = Dialog.SHIELD_TIME;
+      } else {
+        Dialog.cheer(30);
+      }
+      return result;
     }
+
     clash.capuchosCalm = true;
     clash.anger = max(0, clash.anger - 0.5);
-    if (choice.joins) {
+    if (choice.id === "join") {
       // Tres de ellos (no el líder) se unen a la marcha.
       const joining = clash.encapuchados
         .filter((p) => !p.isLeader)
@@ -126,13 +191,17 @@ const Dialog = {
       }
       clash.encapuchados = clash.encapuchados.filter(
         (p) => !joining.includes(p));
-      return { ok: true, text: options.joined };
+      Dialog.cheer(25);
+    } else if (choice.id === "leave") {
+      clash.truce = max(clash.truce, Dialog.SHORT_TRUCE);
+      clash.anger = 0;
     }
-    return { ok: true, text: options.success };
+    return result;
   }
 };
 
-// Estado de diálogo: pausa la partida y muestra las opciones.
+// Estado de diálogo: pausa la partida y muestra las opciones como
+// tarjetas: lo que dices, lo que ganas si sale bien y qué tan probable es.
 class DialogState {
   name = "talk";
 
@@ -140,7 +209,6 @@ class DialogState {
   constructor(leader, paused) {
     this.leader = leader;
     this.paused = paused;
-    this.result = undefined;
   }
 
   enter() {
@@ -148,29 +216,60 @@ class DialogState {
     Tutorial.hide();
     const options = Dialog.OPTIONS[this.leader.role];
 
+    const list = document.createElement("div");
+    list.className = "talk-options";
+    options.choices.forEach((choice, i) => {
+      const odds = Dialog.odds(Dialog.chance(this.leader, choice));
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "talk-option";
+      card.innerHTML = `
+        <span class="talk-key">${i + 1}</span>
+        <span class="talk-say"></span>
+        <span class="talk-gain"><b>Si sale bien:</b> <span></span></span>
+        <span class="talk-odds" data-dots="${odds.dots}">
+          <i></i><i></i><i></i> Posibilidad ${odds.word}
+        </span>`;
+      card.querySelector(".talk-say").textContent = `«${choice.say}»`;
+      card.querySelector(".talk-gain span").textContent =
+        choice.gain + (choice.extra ? ` ${choice.extra}` : "");
+      card.addEventListener("click", (event) => {
+        event.stopPropagation();
+        this.choose(choice);
+      });
+      list.append(card);
+    });
+
     showScreen({
       kicker: "Diálogo",
       title: options.title,
       text: options.intro,
-      buttons: [
-        ...options.choices.map((choice, i) => ({
-          label: `${i + 1}. ${choice.text}`,
-          note: Dialog.describe(Dialog.chance(this.leader, choice)),
-          primary: i === 0,
-          plain: true,
-          onClick: () => this.choose(choice)
-        })),
-        { label: "Mejor no", note: "ESC", onClick: () => startPlaying("RESUME") }
-      ]
+      content: list,
+      compact: true,
+      buttons: [{ label: "Mejor no", note: Touch.enabled ? "" : "ESC",
+        onClick: () => startPlaying("RESUME") }]
     });
   }
 
   choose(choice) {
+    if (this.leader.talked) {
+      return;
+    }
     const result = Dialog.resolve(this.leader, choice);
+    const gains = document.createElement("ul");
+    gains.className = "gains";
+    gains.dataset.ok = result.ok ? "yes" : "no";
+    for (const gain of result.gains) {
+      const item = document.createElement("li");
+      item.textContent = gain;
+      gains.append(item);
+    }
     showScreen({
-      kicker: result.ok ? "Salió bien" : "Salió mal",
-      title: Dialog.OPTIONS[this.leader.role].title,
+      kicker: result.ok ? "¡Salió bien!" : "Salió mal",
+      title: result.headline,
       text: result.text,
+      content: gains,
+      compact: true,
       buttons: [{ label: "Seguir marchando", primary: true,
         onClick: () => startPlaying("RESUME") }]
     });

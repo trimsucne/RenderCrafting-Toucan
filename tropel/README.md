@@ -39,7 +39,16 @@ y algunos navegadores lo necesitan.
   sube la emoción y la paciencia, y vuelve quien se estaba yendo.
 * E: dialogar con un líder (rombo amarillo): el comandante del ESMAD
   (casco blanco) o el de los encapuchados (bandera roja y negra). Una
-  sola vez por líder; cerca de ellos no cae nada.
+  sola vez por líder; cerca de ellos no cae nada. Cada frase muestra lo
+  que se gana si sale bien y qué tan probable es:
+  * ESMAD: abrir un carril con 25 s sin gases; abrir un carril y
+    **resistencia al gas** por 45 s (más fácil si ya calmaste a los
+    encapuchados); o, si retroceden ante la amenaza, +30 de emoción y
+    paciencia. Si sale mal, lanzan más seguido.
+  * Encapuchados: dejan de tirar piedras y el ESMAD se calma; tres **se
+    unen a la marcha** y todos ganan +25 de emoción; o se van y el ESMAD
+    da 12 s de tregua. Si sale mal, tiran piedras más seguido.
+  * El HUD muestra lo que esté activo (resistencia al gas, tregua).
 * P: pausa. En pausa, R vuelve al menú.
 * Las pistas aparecen solas la primera vez que pasa algo nuevo (el
   juego va en cámara lenta mientras tanto). "Repetir pistas" en el
@@ -116,8 +125,10 @@ en `LevelManager.ROUTES`.
 En pantallas táctiles (o con `?touch` en la dirección, para probar en
 el computador):
 
-* **Joystick** en la mitad izquierda: caminar; empujarlo hasta el borde
-  es correr. **Arrastrar** en la mitad derecha mueve la cámara.
+* **Joystick** fijo abajo a la izquierda: caminar; empujarlo hasta el
+  borde es correr. Se puede tocar en cualquier parte de la mitad
+  izquierda (la dirección se mide desde el centro del joystick).
+  **Arrastrar** en la mitad derecha mueve la cámara.
 * Botones: **Saltar**, **Plástico**, **Megáfono** (mantener para cargar,
   además del micrófono), **Dialogar** (aparece cerca de un líder) y
   **pausa**.

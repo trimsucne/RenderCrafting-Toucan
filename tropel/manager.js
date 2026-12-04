@@ -27,7 +27,9 @@ const RULES = {
   MARCHER_CHANT: 30,             // De una vez.
 
   // Con el cántico, el gas afecta menos a la marcha.
-  CHANT_GAS: 0.5
+  CHANT_GAS: 0.5,
+  // Con la resistencia al gas (tras dialogar con el ESMAD).
+  SHIELD_GAS: 0.4
 };
 
 // Aplica las reglas de un frame.
@@ -127,7 +129,8 @@ function updateEmotion(dt) {
     change += RULES.RUN;
   }
   if (inGas(player.pos)) {
-    change += RULES.GAS * (player.hasMask ? 0.65 : 1);
+    change += RULES.GAS * (player.hasMask ? 0.65 : 1) *
+      (game.shield > 0 ? RULES.SHIELD_GAS : 1);
   }
 
   if (change < 0) {
@@ -147,7 +150,8 @@ function updateMarch(dt) {
     let change = RULES.MARCHER_REST * (1 + Custom.perk("rest"));
     if (inGas(marcher.pos)) {
       change = RULES.MARCHER_GAS *
-        (game.megaphone.chanting() ? RULES.CHANT_GAS : 1);
+        (game.megaphone.chanting() ? RULES.CHANT_GAS : 1) *
+        (game.shield > 0 ? RULES.SHIELD_GAS : 1);
     } else if (rain > 0.1 && !underTarp) {
       change = RULES.MARCHER_RAIN * rain;
     } else if (underTarp && tarp.hot()) {

@@ -348,6 +348,72 @@
     .btn-primary { background: var(--ink); color: var(--yellow); }
     .btn-primary:hover:not(:disabled), .btn-primary:focus-visible { background: #2a241f; }
     .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    /* Diálogo: cada frase es una tarjeta con su recompensa. */
+    #screen.is-compact h1 { font-size: clamp(30px, 4.4vw, 48px); margin-bottom: 8px; }
+    #screen.is-compact .actions { margin-top: 12px; }
+    .talk-options { display: grid; gap: 8px; margin-top: 16px; }
+    @media (max-height: 520px) {
+      #screen.is-compact .poster-body { padding: 14px 18px; }
+      #screen.is-compact h1 { font-size: 26px; margin-bottom: 4px; }
+      #screen.is-compact .lead { font-size: 13px; line-height: 1.35; }
+      #screen.is-compact .actions { margin-top: 8px; }
+      #screen.is-compact .btn { padding: 7px 12px; }
+      .talk-options { gap: 6px; margin-top: 10px; }
+      /* Celular en horizontal: las tres frases lado a lado. */
+      #screen.is-compact .poster { width: min(860px, calc(100vw - 24px)); max-height: calc(100vh - 16px); }
+      #screen.is-compact .talk-options { grid-template-columns: repeat(3, 1fr); align-items: stretch; }
+      #screen.is-compact .talk-option { align-content: start; }
+      #screen.is-compact .gains, #screen.is-compact .lead { max-width: 640px; }
+      .talk-option { gap: 2px; padding-top: 7px; padding-bottom: 7px; }
+      .talk-say { font-size: 14px; }
+      .talk-gain { font-size: 13px; }
+    }
+    .talk-option {
+      position: relative;
+      display: grid;
+      gap: 6px;
+      width: 100%;
+      padding: 12px 14px 12px 46px;
+      border: 2px solid var(--ink);
+      border-radius: 6px;
+      background: #fffaf0;
+      color: var(--ink);
+      font: 400 15px var(--body);
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.12s, background 0.12s;
+    }
+    .talk-option:hover, .talk-option:focus-visible { transform: translateX(4px); background: #fff3c4; }
+    .talk-key {
+      position: absolute;
+      left: 12px;
+      top: 12px;
+      display: grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      background: var(--ink);
+      color: var(--yellow);
+      font-weight: 800;
+      font-size: 13px;
+    }
+    body.is-touch .talk-option { padding-left: 14px; }
+    body.is-touch .talk-key { display: none; }
+    .talk-say { font-weight: 800; font-size: 16px; line-height: 1.3; }
+    .talk-gain { font-size: 14px; line-height: 1.4; }
+    .talk-gain b { color: #1d7a35; }
+    .talk-odds { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; opacity: 0.75; }
+    .talk-odds i { width: 9px; height: 9px; border: 2px solid var(--ink); border-radius: 50%; }
+    .talk-odds[data-dots="1"] i:nth-child(-n+1),
+    .talk-odds[data-dots="2"] i:nth-child(-n+2),
+    .talk-odds[data-dots="3"] i:nth-child(-n+3) { background: var(--ink); }
+    .talk-odds i:last-of-type { margin-right: 4px; }
+    .gains { display: grid; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
+    .gains li { padding: 8px 12px; border-radius: 4px; background: rgba(110, 200, 120, 0.35); font-weight: 700; }
+    .gains li::before { content: "+ "; }
+    .gains[data-ok="no"] li { background: rgba(214, 52, 44, 0.18); }
+    .gains[data-ok="no"] li::before { content: "− "; }
     /* Personalizar. */
     .content:empty { display: none; }
     .custom { display: grid; gap: 12px; }
@@ -404,6 +470,7 @@
     .osm-credit { position: absolute; right: 8px; bottom: 6px; color: rgba(243, 234, 216, 0.55); font-size: 10px; pointer-events: none; }
     .hud-chips .chip-time { text-transform: none; letter-spacing: 0; }
     .hud-chips .chip-time[data-late="yes"] { color: rgba(243, 234, 216, 0.55); }
+    .hud-chips .chip-buff { background: rgba(110, 200, 120, 0.9); color: var(--ink); text-transform: none; letter-spacing: 0; }
     .mic-meter { position: relative; height: 22px; margin: 8px 0 30px; border-radius: 6px; background: rgba(20, 17, 15, 0.12); }
     .mic-fill { height: 100%; width: 0; border-radius: 6px; background: var(--red); transition: width 0.05s linear; }
     .mictest[data-level="ok"] .mic-fill { background: var(--yellow); }
@@ -518,26 +585,43 @@
     /* ---------- Celular ---------- */
     #touch { position: absolute; inset: 0; }
     #touchpad { position: absolute; inset: 0; touch-action: none; }
+    /* Joystick fijo abajo a la izquierda. Toda la mitad izquierda de la
+       pantalla lo controla (ver touch.js). */
+    #stickzone { position: absolute; left: 0; top: 0; bottom: 0; width: 45%; touch-action: none; }
     #stick {
       position: absolute;
-      width: 120px;
-      height: 120px;
-      margin: -60px 0 0 -60px;
-      border: 2px solid rgba(243, 234, 216, 0.5);
+      left: max(28px, env(safe-area-inset-left));
+      bottom: max(24px, env(safe-area-inset-bottom));
+      width: 132px;
+      height: 132px;
+      border: 3px solid rgba(243, 234, 216, 0.6);
       border-radius: 50%;
-      background: rgba(20, 17, 15, 0.25);
+      background: rgba(20, 17, 15, 0.35);
       pointer-events: none;
+    }
+    #stick .arrows {
+      position: absolute;
+      inset: 8px;
+      border-radius: 50%;
+      background:
+        linear-gradient(rgba(243, 234, 216, 0.55), rgba(243, 234, 216, 0.55)) 50% 4px / 12px 3px no-repeat,
+        linear-gradient(rgba(243, 234, 216, 0.55), rgba(243, 234, 216, 0.55)) 50% calc(100% - 4px) / 12px 3px no-repeat,
+        linear-gradient(rgba(243, 234, 216, 0.55), rgba(243, 234, 216, 0.55)) 4px 50% / 3px 12px no-repeat,
+        linear-gradient(rgba(243, 234, 216, 0.55), rgba(243, 234, 216, 0.55)) calc(100% - 4px) 50% / 3px 12px no-repeat;
     }
     #stick .knob {
       position: absolute;
-      left: 34px;
-      top: 34px;
-      width: 52px;
-      height: 52px;
+      left: 37px;
+      top: 37px;
+      width: 58px;
+      height: 58px;
       border-radius: 50%;
-      background: rgba(245, 197, 24, 0.85);
+      background: rgba(245, 197, 24, 0.9);
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      transition: transform 0.08s;
     }
+    #stick.is-active { border-color: var(--yellow); }
+    #stick.is-active .knob { transition: none; }
     .touch-buttons {
       position: absolute;
       right: max(14px, env(safe-area-inset-right));
@@ -605,7 +689,9 @@
       body.is-touch .hint-card { width: min(440px, 60vw); padding: 10px 14px; }
       body.is-touch .hint-card p { font-size: 14px; }
     }
-    body.is-touch #memory { top: 10px; bottom: auto; right: 10px; width: min(300px, 42vw); }
+    /* Arriba al centro: a la derecha taparía el botón de dialogar. */
+    body.is-touch #memory { top: 10px; bottom: auto; right: auto; left: 50%; transform: translateX(-50%); width: min(320px, 40vw); animation: fade-in 0.4s ease-out; }
+    @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
     body.is-touch .hint-card { bottom: auto; top: 12px; }
     body.is-touch #talk { display: none !important; }
     @media (max-height: 430px) {
@@ -667,6 +753,7 @@
         <span class="chip" data-hud="tarp" data-hud-box="tarp"></span>
         <span class="chip chip-place" data-hud="place" hidden></span>
         <span class="chip chip-time" data-hud="time"></span>
+        <span class="chip chip-buff" data-hud="buff" hidden></span>
       </div>
       <div class="hud-alert hud-heat" data-hud="heat" role="status" hidden>
         ¡Calor! Guarda el plástico (T).
@@ -686,7 +773,7 @@
   <!-- Controles táctiles (solo en celular/tableta, ver touch.js). -->
   <div id="touch" hidden>
     <div id="touchpad"></div>
-    <div id="stick" hidden><div class="knob"></div></div>
+    <div id="stickzone"><div id="stick"><span class="arrows"></span><div class="knob"></div></div></div>
     <div class="touch-buttons">
       <button type="button" class="tbtn tbtn-small" data-touch="pause" aria-label="Pausa">II</button>
       <button type="button" class="tbtn" data-touch="talk" hidden>Dialogar</button>
