@@ -1,5 +1,7 @@
-const SIMULATION_STEPS = 5;
-const SIMULATION_SCALE = 0.5;
+// Square simulation texture: the model's UV space is square, so a window-sized
+// (non-square) buffer would stretch the pattern.
+const SIMULATION_SIZE = 1024;
+const SIMULATION_STEPS = 8;   // Gray-Scott iterations per frame
 
 let simulationShader;
 let phongShader;
@@ -14,6 +16,7 @@ let simulationPaused = false;
 let rotationEnabled = true;
 let rotationAmount = 0;
 let currentPalette = 0;
+let mouseOverUI = false;
 
 const palettes = [
   { name: "Frog", dark: [0.035, 0.16, 0.07], light: [0.55, 0.9, 0.18] },
@@ -30,14 +33,16 @@ function setup() {
   createCanvas(windowWidth, windowHeight, WEBGL);
   noStroke();
 
-  const simulationWidth = max(256, floor(width * SIMULATION_SCALE));
-  const simulationHeight = max(256, floor(height * SIMULATION_SCALE));
+  // FLOAT is essential: the default 8-bit buffer rounds away the tiny per-step
+  // changes of the reaction-diffusion equations and the pattern freezes.
   const framebufferOptions = {
-    width: simulationWidth,
-    height: simulationHeight,
+    width: SIMULATION_SIZE,
+    height: SIMULATION_SIZE,
     density: 1,
     depth: false,
-    textureFiltering: NEAREST
+    antialias: false,
+    format: FLOAT,
+    textureFiltering: LINEAR
   };
   frameA = createFramebuffer(framebufferOptions);
   frameB = createFramebuffer(framebufferOptions);
@@ -51,7 +56,9 @@ function setup() {
 
 function draw() {
   background(13, 19, 25);
-  orbitControl();
+  if (!mouseOverUI) {
+    orbitControl();
+  }
 
   if (!simulationPaused) {
     for (let step = 0; step < SIMULATION_STEPS; step++) {
@@ -61,7 +68,7 @@ function draw() {
 
   shader(phongShader);
   phongShader.setUniform("sTexture", frameA.color);
-  phongShader.setUniform("uLightDir", [0.45, 0.7, 1.0]);
+  phongShader.setUniform("uLightDir", [0.5, -0.6, 1.0]);
   phongShader.setUniform("uLightColor", [1.0, 0.96, 0.88]);
   phongShader.setUniform("uSpecularColor", [0.8, 0.85, 0.9]);
   phongShader.setUniform("uShininess", 28.0);
@@ -97,32 +104,33 @@ function updateSimulation() {
 }
 
 function initializeSimulation() {
+  // State is stored as R = A (substrate), G = B (catalyst).
+  // A = 1 everywhere, B = 0 except for random seeds where B = 1.
   frameA.begin();
   clear();
-  background(0, 255, 0);
+  background(255, 0, 0);
   noStroke();
-  fill(0, 0, 255);
-
-  const spotSize = min(frameA.width, frameA.height) * 0.09;
-  ellipse(0, 0, spotSize, spotSize);
-  for (let i = 0; i < 180; i++) {
+  fill(0, 255, 0);
+  const seeds = 450;
+  for (let i = 0; i < seeds; i++) {
     const x = random(-frameA.width / 2, frameA.width / 2);
     const y = random(-frameA.height / 2, frameA.height / 2);
-    const size = random(2, 8);
+    const size = random(6, 18);
     ellipse(x, y, size, size);
   }
   frameA.end();
 
   frameB.begin();
   clear();
+  background(255, 0, 0);
   frameB.end();
 }
 
 function buildUI() {
   const ui = createDiv();
   ui.id("ui");
-  createElement("h1", "Turing Patterns").parent(ui);
-  createSpan("Gray–Scott reaction diffusion · frog model").parent(ui).addClass("subtitle");
+  ui.mouseOver(() => (mouseOverUI = true));
+  ui.mouseOut(() => (mouseOverUI = false));
 
   feedSlider = createControl(ui, "Feed rate", 0.01, 0.08, 0.055, 0.001);
   feedValue = feedSlider.valueLabel;
@@ -132,9 +140,9 @@ function buildUI() {
   const presets = createDiv().parent(ui).addClass("control-row");
   createSpan("Patterns").parent(presets).addClass("label");
   [
-    { label: "Spots", feed: 0.035, kill: 0.065 },
+    { label: "Spots", feed: 0.0367, kill: 0.0649 },
     { label: "Coral", feed: 0.055, kill: 0.062 },
-    { label: "Waves", feed: 0.025, kill: 0.06 }
+    { label: "Waves", feed: 0.029, kill: 0.057 }
   ].forEach((preset) => {
     createButton(preset.label).parent(presets).mousePressed(() => {
       feedSlider.value(preset.feed);
@@ -218,12 +226,13 @@ const simulationFrag = `
   uniform float uFeedRate;
   uniform float uKillRate;
   uniform vec2 uResolution;
-  varying vec2 vTexCoord;
 
+  // Fetch (A, B) with wrap-around edges so the pattern is seamless / tileable
   vec2 stateAt(vec2 uv) {
-    return texture2D(uPreviousState, uv).gb;
+    return texture2D(uPreviousState, fract(uv)).rg;
   }
 
+  // Karl Sims' 3x3 Laplacian kernel: center -1, edges 0.2, corners 0.05
   vec2 laplacian(vec2 uv) {
     vec2 texel = 1.0 / uResolution;
     vec2 sum = vec2(0.0);
@@ -240,15 +249,20 @@ const simulationFrag = `
   }
 
   void main() {
-    vec2 uv = vec2(vTexCoord.x, 1.0 - vTexCoord.y);
+    // gl_FragCoord maps 1:1 to the texel being written; this avoids the
+    // vertical flip that the mesh UVs would introduce on every iteration.
+    vec2 uv = gl_FragCoord.xy / uResolution;
     vec2 ab = stateAt(uv);
     vec2 lap = laplacian(uv);
     float a = ab.x;
     float b = ab.y;
     float reaction = a * b * b;
-    float nextA = a + (lap.x - reaction + uFeedRate * (1.0 - a));
-    float nextB = b + (0.5 * lap.y + reaction - (uFeedRate + uKillRate) * b);
-    gl_FragColor = vec4(0.0, clamp(nextA, 0.0, 1.0), clamp(nextB, 0.0, 1.0), 1.0);
+
+    const float DA = 1.0;
+    const float DB = 0.5;
+    float nextA = a + (DA * lap.x - reaction + uFeedRate * (1.0 - a));
+    float nextB = b + (DB * lap.y + reaction - (uFeedRate + uKillRate) * b);
+    gl_FragColor = vec4(clamp(nextA, 0.0, 1.0), clamp(nextB, 0.0, 1.0), 0.0, 1.0);
   }
 `;
 
@@ -289,16 +303,28 @@ const phongFrag = `
   varying vec3 vEye;
 
   void main() {
-    float chemicalB = texture2D(sTexture, vTexCoord).b;
-    float pattern = smoothstep(0.07, 0.3, chemicalB);
+    // Reaction-diffusion texture -> ambient/diffuse material color
+    float chemicalB = texture2D(sTexture, vTexCoord).g;
+    float pattern = smoothstep(0.1, 0.3, chemicalB);
     vec3 baseColor = mix(uPaletteDark, uPaletteLight, pattern);
+
+    // Phong = ambient + diffuse + specular (all in view space)
     vec3 normal = normalize(vNormal);
     vec3 lightDir = normalize(uLightDir);
+    vec3 viewDir = normalize(vEye);
+
     float diffuseAmount = max(dot(normal, lightDir), 0.0);
     vec3 reflected = reflect(-lightDir, normal);
-    float specularAmount = pow(max(dot(normalize(vEye), reflected), 0.0), uShininess);
-    vec3 lighting = vec3(0.16) + uLightColor * diffuseAmount
-      + uSpecularColor * specularAmount;
-    gl_FragColor = vec4(baseColor * lighting, 1.0);
+    float specularAmount = 0.0;
+    if (diffuseAmount > 0.0) {
+      specularAmount = pow(max(dot(viewDir, reflected), 0.0), uShininess);
+    }
+
+    vec3 ambient  = 0.18 * baseColor;
+    vec3 diffuse  = 0.90 * baseColor * uLightColor * diffuseAmount;
+    // The highlight is NOT tinted by the texture: it uses the specular/light color
+    vec3 specular = 0.45 * uSpecularColor * uLightColor * specularAmount;
+
+    gl_FragColor = vec4(ambient + diffuse + specular, 1.0);
   }
 `;

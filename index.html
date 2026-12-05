@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101820">
+  <title>RenderCrafting Toucan</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      background: #101820;
+      color: #f3f6f7;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 32px 20px;
+      background:
+        radial-gradient(ellipse at 15% 15%, rgba(80, 151, 139, 0.18), transparent 38%),
+        radial-gradient(ellipse at 90% 85%, rgba(232, 161, 93, 0.16), transparent 40%),
+        #101820;
+    }
+
+    main { width: min(900px, 100%); }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(2rem, 6vw, 3.5rem);
+      letter-spacing: -0.05em;
+    }
+
+    p { margin: 0 0 28px; color: #aebdc3; }
+
+    .projects {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+    }
+
+    .project {
+      --accent: #84c7b5;
+      min-height: 112px;
+      display: flex;
+      align-items: flex-end;
+      padding: 18px;
+      border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+      border-radius: 14px;
+      background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 18%, #19242b), #19242b 72%);
+      color: #f3f6f7;
+      font-size: 1.05rem;
+      font-weight: 650;
+      text-decoration: none;
+      transition: transform 150ms ease, border-color 150ms ease, background 150ms ease;
+    }
+
+    .project:hover, .project:focus-visible {
+      transform: translateY(-3px);
+      border-color: var(--accent);
+      background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 28%, #19242b), #19242b 78%);
+      outline: none;
+    }
+
+    .project:nth-child(2) { --accent: #e6a56e; }
+    .project:nth-child(3) { --accent: #9cbbf2; }
+    .project:nth-child(4) { --accent: #d3a6e8; }
+    .project:nth-child(5) { --accent: #e5d17d; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .project { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>RenderCrafting Toucan</h1>
+    <p>Choose a project to explore.</p>
+    <nav class="projects" aria-label="Projects">
+      <a class="project" href="./fog_shader/index.html">Fog Shader</a>
+      <a class="project" href="./procedural_texture/index.html">Procedural Texture</a>
+      <a class="project" href="./sapo_rolo/index.html">Sapo Rolo</a>
+      <a class="project" href="./tropel/index.html">Artículo 37</a>
+      <a class="project" href="./yo_por_alla_no_voy/index.html">Yo Por Alla No Voy</a>
+    </nav>
+  </main>
+</body>
+</html>
