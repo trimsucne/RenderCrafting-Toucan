@@ -5,7 +5,7 @@ on:
     branches:
       - main
     paths:
-      - 'procedural_shader/**'
+      - 'procedural_texture/**'
       - '.github/workflows/deploy-game.yml'
   workflow_dispatch:
 
@@ -30,7 +30,7 @@ jobs:
       - name: Upload game folder
         uses: actions/upload-pages-artifact@v4
         with:
-          path: './procedural_shader'
+          path: './procedural_texture'
 
   deploy:
     needs: build
