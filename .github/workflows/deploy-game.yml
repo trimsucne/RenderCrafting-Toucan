@@ -5,7 +5,7 @@ on:
     branches:
       - main
     paths:
-      - 'tropel/**'
+      - 'procedural_shader/**'
       - '.github/workflows/deploy-game.yml'
   workflow_dispatch:
 
@@ -30,7 +30,7 @@ jobs:
       - name: Upload game folder
         uses: actions/upload-pages-artifact@v4
         with:
-          path: './tropel'
+          path: './procedural_shader'
 
   deploy:
     needs: build
